@@ -1,0 +1,49 @@
+유성냥이 쓰는 Firebase Realtime Database 규칙 전체
+
+10강 (scores) + 11강 (adstats) + 13강 교수님 제공 규칙 (wallets, purchases) 을 합친 것.
+Firebase 콘솔 > Realtime Database > 규칙 탭에 아래 { } 전체를 붙여 넣고 게시.
+
+이미 게시한 규칙에 adstats 만 빠져 있다면, "scores" 블록의 닫는 } 뒤에 쉼표를 찍고
+아래 "adstats" 블록만 붙여 넣은 뒤 게시해도 됩니다 (11강 실습 13).
+
+{
+  "rules": {
+    "scores": {
+      ".read": true,
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "adstats": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "wallets": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+        "coins": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000"
+        },
+        "$other": { ".validate": false }
+      }
+    },
+    "purchases": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$tx": {
+          ".write": "auth != null && auth.uid === $uid && !data.exists()",
+          ".validate": "newData.hasChildren(['product', 'time'])"
+        }
+      }
+    }
+  }
+}
+
+뜻
+  scores      누구나 읽기 (랭킹용), 내 uid 칸만 쓰기. { name, score } (10강)
+  adstats     본인만 읽고 쓰기. 광고 종류별 횟수 (11강)
+  wallets     본인만 읽고 쓰기. coins 는 0 이상 100000 이하의 숫자만 (13강)
+  purchases   본인만 읽기. 같은 거래 번호로는 한 번만 쓰기 (13강)
