@@ -25,6 +25,7 @@ public static class MeteorCatBuilder
     public const string GamePath = Root + "/Game.unity";
 
     static TMP_FontAsset font;
+    static Font koreanTTF;                 // OnGUI (결제 창, 광고 화면) 용 한글 글꼴
     static Sprite circle, square, star, cat, meteor;
 
     // 색
@@ -60,6 +61,7 @@ public static class MeteorCatBuilder
         EnsureFolder(Root, "Prefabs");
         EnsureFolder(Root, "Fonts");
 
+        koreanTTF = FindKoreanTTF();
         font = FindKoreanFont();
 
         // ---------- 그림 만들기
@@ -107,6 +109,10 @@ public static class MeteorCatBuilder
         AuthManager auth = new GameObject("AuthManager").AddComponent<AuthManager>();
         auth.apiKey = FirebaseSettingsWindow.ApiKey;
 
+        // 결제 창과 광고 화면 (OnGUI) 의 한글이 웹 빌드에서도 보이게. 씬이 바뀌어도 유지됨
+        KoreanGUIFont guiFont = new GameObject("KoreanGUIFont").AddComponent<KoreanGUIFont>();
+        guiFont.font = koreanTTF;
+
         Transform c = MakeCanvas();
         Transform p = Panel(c, "LoginPanel", new Color(0f, 0f, 0f, 0f));
         Text(p, "Title", "유성냥", 150, StarYellow, 190);
@@ -117,6 +123,7 @@ public static class MeteorCatBuilder
         Text(p, "Help", "같은 브라우저에서 다시 누르면 같은 손님으로 이어져요", 32, Muted, 60);
 
         EditorUtility.SetDirty(auth);
+        EditorUtility.SetDirty(guiFont);
         EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), LoginPath);
     }
 
@@ -635,10 +642,21 @@ public static class MeteorCatBuilder
         return c;
     }
 
+    // ---------- Assets 안의 한글 ttf/otf 찾기
+    static Font FindKoreanTTF()
+    {
+        string[] hints = { "KR", "Kor", "kor", "Noto", "Nanum", "Pretendard", "Gothic", "한" };
+        List<string> fonts = AssetDatabase.FindAssets("t:Font", new[] { "Assets" })
+            .Select(g => AssetDatabase.GUIDToAssetPath(g))
+            .Where(p => p.EndsWith(".ttf") || p.EndsWith(".otf") || p.EndsWith(".TTF") || p.EndsWith(".OTF"))
+            .ToList();
+        string pick = fonts.FirstOrDefault(p => hints.Any(h => Path.GetFileName(p).Contains(h))) ?? fonts.FirstOrDefault();
+        return pick == null ? null : AssetDatabase.LoadAssetAtPath<Font>(pick);
+    }
+
     // ---------- 한글 폰트 찾기 (없으면 Assets 안의 한글 ttf/otf 로 만들어 저장)
     static TMP_FontAsset FindKoreanFont()
     {
-        string[] hints = { "KR", "Kor", "kor", "Noto", "Nanum", "Pretendard", "Gothic", "한" };
 
         foreach (string guid in AssetDatabase.FindAssets("t:TMP_FontAsset", new[] { "Assets" }))
         {
@@ -647,14 +665,8 @@ public static class MeteorCatBuilder
                 return AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(p);
         }
 
-        List<string> fonts = AssetDatabase.FindAssets("t:Font", new[] { "Assets" })
-            .Select(g => AssetDatabase.GUIDToAssetPath(g))
-            .Where(p => p.EndsWith(".ttf") || p.EndsWith(".otf") || p.EndsWith(".TTF") || p.EndsWith(".OTF"))
-            .ToList();
-        string pick = fonts.FirstOrDefault(p => hints.Any(h => Path.GetFileName(p).Contains(h))) ?? fonts.FirstOrDefault();
-        if (pick == null) return TMP_Settings.defaultFontAsset;
-
-        Font src = AssetDatabase.LoadAssetAtPath<Font>(pick);
+        Font src = koreanTTF;
+        if (src == null) return TMP_Settings.defaultFontAsset;
         TMP_FontAsset fa = TMP_FontAsset.CreateFontAsset(src);   // 동적 폰트: 쓰는 글자가 자동으로 추가됨
         if (fa == null) return TMP_Settings.defaultFontAsset;
         fa.name = "KR_" + src.name;
